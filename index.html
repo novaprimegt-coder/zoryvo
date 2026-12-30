@@ -22,16 +22,26 @@ function gunzip(data){let i=0;if(data[i++]!==31||data[i++]!==139||data[i++]!==8)
 function utf8(u){let s='',i=0;while(i<u.length){let c=u[i++];if(c<128){s+=String.fromCharCode(c);continue}if((c&224)===192){s+=String.fromCharCode(((c&31)<<6)|(u[i++]&63));continue}if((c&240)===224){s+=String.fromCharCode(((c&15)<<12)|((u[i++]&63)<<6)|(u[i++]&63));continue}let cp=((c&7)<<18)|((u[i++]&63)<<12)|((u[i++]&63)<<6)|(u[i++]&63);cp-=0x10000;s+=String.fromCharCode(0xD800+(cp>>10),0xDC00+(cp&1023))}return s}
 
 (()=>{
-const PART_COUNT=14,VERSION='4.0.5';
+const PART_COUNT=14,VERSION='4.0.5',EXPECTED_SHA256='0abac3f947fc222874463821a8a3f7981b83b60441715aa20c4bd7e058fc16ab',EXPECTED_BYTES=62310;
 const status=document.getElementById('status'),bar=document.getElementById('bar'),error=document.getElementById('error'),retry=document.getElementById('retry');
 const paths=Array.from({length:PART_COUNT},(_,i)=>`parts/p${String(i).padStart(2,'0')}.txt?v=405`);
 let finished=false;
 function fail(msg,e){if(finished)return;finished=true;console.error(e||msg);bar.style.display='none';status.textContent='No se pudo iniciar ZORYVO';error.textContent=msg;error.style.display='block';retry.style.display='block'}
+function sha256Hex(data){
+ const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+ const H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+ const p=new Uint8Array(Math.ceil((data.length+9)/64)*64);p.set(data);p[data.length]=128;const dv=new DataView(p.buffer);dv.setUint32(p.length-8,Math.floor(data.length/0x20000000));dv.setUint32(p.length-4,data.length*8>>>0);
+ const w=new Uint32Array(64),r=(x,n)=>(x>>>n)|(x<<(32-n));
+ for(let off=0;off<p.length;off+=64){for(let i=0;i<16;i++)w[i]=dv.getUint32(off+4*i);for(let i=16;i<64;i++){let x=w[i-15],y=w[i-2];w[i]=((r(y,17)^r(y,19)^(y>>>10))+w[i-7]+(r(x,7)^r(x,18)^(x>>>3))+w[i-16])>>>0}
+ let [a,b,c,d,e,f,g,h]=H;for(let i=0;i<64;i++){const t1=(h+(r(e,6)^r(e,11)^r(e,25))+((e&f)^(~e&g))+K[i]+w[i])>>>0,t2=((r(a,2)^r(a,13)^r(a,22))+((a&b)^(a&c)^(b&c)))>>>0;h=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0} [a,b,c,d,e,f,g,h].forEach((x,i)=>H[i]=(H[i]+x)>>>0)}
+ return H.map(x=>x.toString(16).padStart(8,'0')).join('');
+}
+async function payloadDigest(bytes){if(globalThis.crypto?.subtle){const hash=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));return Array.from(hash,b=>b.toString(16).padStart(2,"0")).join("");}return sha256Hex(bytes);}
 function fromBase64(s){const raw=atob(s.replace(/\s+/g,'')),out=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);return out}
 function patchApp(html){
  html=html.replace("const APP_VERSION='4.0.3';",`const APP_VERSION='${VERSION}';`);
  html=html.replace('ZORYVO V4.0.3 — Plataforma auditada','ZORYVO V4.0.5 — Plataforma directa');
- const patch=`<script>(()=>{const TARGET='go:ZORYVO';function apply(){const node=document.querySelector('[data-task="ad"],.appcreator-referral');if(!node)return;if(node.tagName==='A'){node.setAttribute('href',TARGET);node.removeAttribute('data-task');node.setAttribute('data-appcreator-referral',TARGET);node.classList.add('appcreator-referral');node.textContent='Ver';return}const a=document.createElement('a');a.className=(node.className||'btn primary')+' appcreator-referral';a.setAttribute('href',TARGET);a.setAttribute('data-appcreator-referral',TARGET);a.setAttribute('aria-label','Ver anuncio en AppCreator24');a.textContent='Ver';node.replaceWith(a)}const observer=new MutationObserver(apply);observer.observe(document.documentElement,{childList:true,subtree:true});document.addEventListener('DOMContentLoaded',apply,{once:true});queueMicrotask(apply)})();</scr`+`ipt>`;
+ const patch=`<script>(()=>{const TARGET='go:ZORYVO';function apply(){const node=document.querySelector('[data-task="ad"],.appcreator-referral');if(!node)return;if(node.tagName==='A'){node.setAttribute('href',TARGET);node.removeAttribute('data-task');node.setAttribute('data-appcreator-referral',TARGET);node.classList.add('appcreator-referral');if(node.textContent!=='Ver')node.textContent='Ver';return}const a=document.createElement('a');a.className=(node.className||'btn primary')+' appcreator-referral';a.setAttribute('href',TARGET);a.setAttribute('data-appcreator-referral',TARGET);a.setAttribute('aria-label','Ver anuncio en AppCreator24');a.textContent='Ver';node.replaceWith(a)}const observer=new MutationObserver(apply);observer.observe(document.documentElement,{childList:true,subtree:true});document.addEventListener('DOMContentLoaded',apply,{once:true});queueMicrotask(apply)})();</scr`+`ipt>`;
  return html.replace('</body>',patch+'</body>');
 }
 async function boot(){
@@ -41,8 +51,11 @@ async function boot(){
   const rs=await Promise.all(paths.map(p=>fetch(p,{cache:'no-store'})));
   rs.forEach((r,i)=>{if(!r.ok)throw Error(`No se pudo cargar ${paths[i]} (${r.status})`)});
   const chunks=await Promise.all(rs.map(r=>r.text()));
+  if(chunks.some(chunk=>chunk.length>6000))throw Error('Tamaño de parte inesperado');
   status.textContent='Preparando la aplicación…';
   const bytes=fromBase64(chunks.join(''));
+  if(bytes.length!==EXPECTED_BYTES||await payloadDigest(bytes)!==EXPECTED_SHA256)throw Error('Integridad del contenido no verificada');
+  if(finished)return;
   const html=patchApp(utf8(gunzip(bytes)));
   if(!html.includes('<!DOCTYPE html>')&&!html.includes('<!doctype html>'))throw Error('Documento reconstruido inválido');
   if(!html.includes("const APP_VERSION='4.0.5'"))throw Error('Versión incorrecta');
