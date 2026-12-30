@@ -28,7 +28,7 @@ function runDiagnostics(){
  $('#diagnosticsBody').innerHTML=`<div class="diag-summary"><div class="diag-score">${score}%</div><div><b>${fails?'Se detectaron fallas':'Base operativa sin fallas críticas detectadas'}</b><span>${checks.length} comprobaciones en este navegador · V${APP_VERSION}</span></div></div><div class="diag-list">${checks.map(c=>`<div class="diag-item ${c.status}"><div class="diag-icon">${icon(c.status==='pass'?'check':c.status==='warn'?'alert':'x')}</div><div><b>${esc(c.name)}</b><span>${esc(c.detail)}</span></div><div class="diag-status">${c.status==='pass'?'OK':c.status==='warn'?'AVISO':'FALLO'}</div></div>`).join('')}</div>`;
  return {score,checks};
 }
-function resetDemo(){Storage.remove(STORAGE_KEY);Storage.set(MIGRATION_KEY,'1');state=cloneDefault();runtime.activeSeries=SERIES[0];runtime.activeEpisode=1;runtime.pendingUnlock=null;runtime.activeGenre='Todos';runtime.currentSort='popular';runtime.didMigrate=false;$('#searchInput').value='';$('#sortSelect').value='popular';closeLayer('resetModal');saveState();renderAll();toast('ZORYVO V4.0.6 restablecido')}
+function resetDemo(){Storage.remove(stateStorageKey);Storage.set(MIGRATION_KEY,'1');state=cloneDefault();runtime.activeSeries=SERIES[0];runtime.activeEpisode=1;runtime.pendingUnlock=null;runtime.activeGenre='Todos';runtime.currentSort='popular';runtime.didMigrate=false;$('#searchInput').value='';$('#sortSelect').value='popular';closeLayer('resetModal');saveState();renderAll();toast('ZORYVO V4.0.6 restablecido')}
 
 /* ---------- global events ---------- */
 document.addEventListener('click',event=>{
