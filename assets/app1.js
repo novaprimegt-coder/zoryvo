@@ -193,8 +193,9 @@ function migrateLegacy(raw,version){
  return cloneDefault();
 }
 function loadState(){
- const current=safeParse(Storage.get(STORAGE_KEY));
+ const current=safeParse(Storage.get(stateStorageKey));
  if(current&&isPlainObject(current.data))return normalizeState(current.data);
+ if(stateStorageKey!==STORAGE_KEY)return cloneDefault();
  if(Storage.get(MIGRATION_KEY)!=='1'){
    const v3=safeParse(Storage.get(LEGACY_V3_KEY));
    if(v3&&isPlainObject(v3.data)){runtime.didMigrate=true;const migrated=migrateLegacy(v3.data,3);queueMicrotask(()=>toast('Tus datos anteriores se migraron a ZORYVO V4'));return migrated}
@@ -205,13 +206,22 @@ function loadState(){
  }
  return cloneDefault();
 }
+let stateStorageKey=STORAGE_KEY;
 let state=loadState();
+function switchStorageScope(userId){
+ const next=userId?STORAGE_KEY+':account:'+userId:STORAGE_KEY;
+ if(next===stateStorageKey)return;
+ stateStorageKey=next;
+ const cached=safeParse(Storage.get(next));
+ state=cached&&isPlainObject(cached.data)?normalizeState(cached.data):cloneDefault();
+}
+
 function saveState(){
  state=normalizeState(state);
- const old=safeParse(Storage.get(STORAGE_KEY));
+ const old=safeParse(Storage.get(stateStorageKey));
  const revision=Math.max(0,Number(old?.revision)||0)+1;
  const payload=JSON.stringify({version:APP_VERSION,revision,savedAt:new Date().toISOString(),data:state});
- const persisted=Storage.set(STORAGE_KEY,payload);
+ const persisted=Storage.set(stateStorageKey,payload);
  updateStorageIndicator();
  return persisted;
 }
